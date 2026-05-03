@@ -1,0 +1,31 @@
+mixed-port: 7890
+allow-lan: false
+mode: rule
+log-level: info
+
+proxies:
+  - name: __NODE_NAME__
+    type: vless
+    server: __SERVER_IP__
+    port: __XRAY_PORT__
+    uuid: __UUID__
+    network: tcp
+    tls: true
+    udp: true
+    flow: xtls-rprx-vision
+    reality-opts:
+      public-key: __PUBLIC_KEY__
+      short-id: __SHORT_ID__
+    servername: __SNI__
+    client-fingerprint: __FINGERPRINT__
+
+proxy-groups:
+  - name: Proxy
+    type: select
+    proxies:
+      - __NODE_NAME__
+      - DIRECT
+
+rules:
+  - GEOIP,CN,DIRECT
+  - MATCH,Proxy

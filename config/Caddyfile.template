@@ -1,0 +1,35 @@
+__DOMAIN__, www.__DOMAIN__ {
+  root * /var/www/happy-token/out
+  try_files {path} {path}.html {path}/index.html =404
+  file_server
+  handle_errors {
+    rewrite * /404.html
+    file_server
+  }
+}
+
+__API_DOMAIN__ {
+  encode zstd gzip
+  reverse_proxy localhost:8081 {
+    header_up X-Real-IP {remote_host}
+  }
+}
+
+proxy.__DOMAIN__ {
+  root * /var/www/proxy/sub
+  file_server
+
+  header * Access-Control-Allow-Origin *
+
+  @clash path /clash.yaml
+  header @clash Content-Type "text/yaml; charset=utf-8"
+  header @clash Content-Disposition `attachment; filename="clash.yaml"`
+
+  @sub path /sub.txt
+  header @sub Content-Type "text/plain; charset=utf-8"
+  header @sub Content-Disposition `attachment; filename="sub.txt"`
+
+  @raw path /raw.txt
+  header @raw Content-Type "text/plain; charset=utf-8"
+  header @raw Content-Disposition `inline; filename="raw.txt"`
+}

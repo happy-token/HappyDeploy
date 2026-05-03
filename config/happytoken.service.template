@@ -1,0 +1,34 @@
+[Unit]
+Description=HappyToken Console
+After=network.target postgresql.service redis-server.service
+
+[Service]
+Type=simple
+User=root
+WorkingDirectory=/root/workspace/happytoken
+ExecStart=/root/workspace/happytoken/happytoken
+Restart=always
+RestartSec=5
+
+Environment=AUTO_SETUP=true
+Environment=RUN_MODE=standard
+Environment=TZ=Asia/Shanghai
+Environment=SERVER_HOST=0.0.0.0
+Environment=SERVER_PORT=8081
+Environment=SERVER_MODE=release
+Environment=DATA_DIR=/root/workspace/happytoken/data
+Environment=DATABASE_HOST=127.0.0.1
+Environment=DATABASE_PORT=5432
+Environment=DATABASE_USER=happytoken
+Environment=DATABASE_PASSWORD=__HT_DB_PASSWORD__
+Environment=DATABASE_DBNAME=happytoken
+Environment=DATABASE_SSLMODE=disable
+Environment=REDIS_HOST=127.0.0.1
+Environment=REDIS_PORT=6379
+Environment=REDIS_PASSWORD=
+Environment=ADMIN_EMAIL=__HT_ADMIN_EMAIL__
+Environment=JWT_SECRET=__HT_JWT_SECRET__
+Environment=TOTP_ENCRYPTION_KEY=__HT_TOTP_KEY__
+
+[Install]
+WantedBy=multi-user.target
