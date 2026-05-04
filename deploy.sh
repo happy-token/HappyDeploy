@@ -200,6 +200,17 @@ sudo -u postgres psql -d happytoken -c "
     ALTER DEFAULT PRIVILEGES IN SCHEMA public GRANT ALL ON TABLES TO happytoken;
     ALTER DEFAULT PRIVILEGES IN SCHEMA public GRANT ALL ON SEQUENCES TO happytoken;
 "
+# 将所有表/序列所有权转移给 happytoken（迁移库表 owner 可能为旧用户，ALTER TABLE 需要 owner 权限）
+sudo -u postgres psql -d happytoken << 'PSQL'
+DO $$ DECLARE r RECORD; BEGIN
+  FOR r IN SELECT tablename FROM pg_tables WHERE schemaname = 'public' LOOP
+    EXECUTE 'ALTER TABLE ' || quote_ident(r.tablename) || ' OWNER TO happytoken';
+  END LOOP;
+  FOR r IN SELECT sequence_name FROM information_schema.sequences WHERE sequence_schema = 'public' LOOP
+    EXECUTE 'ALTER SEQUENCE ' || quote_ident(r.sequence_name) || ' OWNER TO happytoken';
+  END LOOP;
+END $$;
+PSQL
 
 # 迁移 sub2api → happytoken（若旧库存在）
 if sudo -u postgres psql -tc "SELECT 1 FROM pg_database WHERE datname='sub2api'" | grep -q 1; then
