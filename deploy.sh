@@ -83,13 +83,15 @@ build_happytoken() {
 # ── 构建营销站（本地，rsync 上传） ─────────────────────────
 build_webapp() {
     step "构建营销站"
+    local repo_url="https://x-token:${GITHUB_TOKEN}@github.com/happy-token/HappyAPIWeb.git"
     if [[ -d "$WEBAPP_LOCAL_DIR/.git" ]]; then
         info "拉取最新代码..."
+        git -C "$WEBAPP_LOCAL_DIR" remote set-url origin "$repo_url"
         git -C "$WEBAPP_LOCAL_DIR" pull --ff-only
     else
         info "克隆仓库..."
         rm -rf "$WEBAPP_LOCAL_DIR"
-        git clone "https://x-token:${GITHUB_TOKEN}@github.com/happy-token/HappyAPIWeb.git" "$WEBAPP_LOCAL_DIR"
+        git clone "$repo_url" "$WEBAPP_LOCAL_DIR"
     fi
     info "安装依赖并构建..."
     (cd "$WEBAPP_LOCAL_DIR" && pnpm install --frozen-lockfile --silent && pnpm run build)
