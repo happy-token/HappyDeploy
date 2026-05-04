@@ -4,6 +4,7 @@
 # 用法:
 #   bash deploy.sh           全量安装/重置（含迁移）
 #   bash deploy.sh update    仅更新 HappyToken 二进制 + 配置
+#   bash deploy.sh web       仅重新构建并上传营销站静态文件
 
 set -euo pipefail
 
@@ -20,6 +21,7 @@ REMOTE=ali
 REMOTE_DIR=/root/HappyDeploy
 HT_LOCAL_DIR=/Users/forever/workspace/HappyConsole
 HT_BINARY=/tmp/happytoken-linux
+WEBAPP_LOCAL_DIR=/tmp/HappyAPIWeb
 
 # ── 加载 .env ──────────────────────────────────────────────
 [[ ! -f "$ENV_FILE" ]] && error ".env 不存在，请先: cp .env.example .env && 填写配置"
@@ -76,6 +78,30 @@ build_happytoken() {
             ./cmd/server)
 
     info "编译完成: $HT_BINARY ($(du -sh "$HT_BINARY" | cut -f1))"
+}
+
+# ── 构建营销站（本地，rsync 上传） ─────────────────────────
+build_webapp() {
+    step "构建营销站"
+    if [[ -d "$WEBAPP_LOCAL_DIR/.git" ]]; then
+        info "拉取最新代码..."
+        git -C "$WEBAPP_LOCAL_DIR" pull --ff-only
+    else
+        info "克隆仓库..."
+        rm -rf "$WEBAPP_LOCAL_DIR"
+        git clone https://github.com/happy-token/HappyAPIWeb.git "$WEBAPP_LOCAL_DIR"
+    fi
+    info "安装依赖并构建..."
+    (cd "$WEBAPP_LOCAL_DIR" && pnpm install --frozen-lockfile --silent && pnpm run build)
+    info "构建完成: $WEBAPP_LOCAL_DIR/out ($(du -sh "$WEBAPP_LOCAL_DIR/out" | cut -f1))"
+}
+
+# ── 上传营销站静态文件 ──────────────────────────────────────
+upload_webapp() {
+    step "上传营销站"
+    ssh "$REMOTE" "mkdir -p /var/www/happy-token/out"
+    rsync -az --delete "${WEBAPP_LOCAL_DIR}/out/" "${REMOTE}:/var/www/happy-token/out/"
+    info "营销站上传完成"
 }
 
 # ── 上传文件到服务器 ─────────────────────────────────────────
@@ -203,14 +229,8 @@ sed \
     -e "s/__DOMAIN__/\${DOMAIN}/g" \
     -e "s/__API_DOMAIN__/\${API_DOMAIN}/g" \
     "\${REMOTE_DIR}/config/Caddyfile.template" > /etc/caddy/Caddyfile
-mkdir -p /var/www/happy-token
-# 拉取营销站静态文件
-if [[ -d /var/www/happy-token/.git ]]; then
-    git -C /var/www/happy-token pull --ff-only
-else
-    git clone https://github.com/happy-token/HappyAPIWeb.git /var/www/happy-token
-fi
-info "营销站更新完成"
+mkdir -p /var/www/happy-token/out
+info "营销站目录就绪"
 systemctl enable caddy && systemctl restart caddy
 systemctl is-active --quiet caddy && info "Caddy OK" || error "Caddy 启动失败"
 
@@ -311,16 +331,15 @@ if [[ "$MODE" == "update" ]]; then
     remote_update
 elif [[ "$MODE" == "web" ]]; then
     step "更新营销站"
-    ssh "$REMOTE" bash << 'ENDSSH'
-if [[ -d /var/www/happy-token/.git ]]; then
-    git -C /var/www/happy-token pull --ff-only && echo "[+] 营销站已更新"
-else
-    git clone https://github.com/happy-token/HappyAPIWeb.git /var/www/happy-token && echo "[+] 营销站已克隆"
-fi
-ENDSSH
+    build_webapp
+    upload_webapp
+    ssh "$REMOTE" "systemctl reload caddy 2>/dev/null || systemctl restart caddy"
+    info "营销站已更新"
 else
     step "全量部署模式"
     build_happytoken
+    build_webapp
     upload
+    upload_webapp
     remote_full
 fi
