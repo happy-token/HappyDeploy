@@ -52,7 +52,7 @@ source "$ENV_FILE"
 # ── 校验必填项 ──────────────────────────────────────────────
 for v in SERVER_IP UUID PRIVATE_KEY PUBLIC_KEY SHORT_ID XRAY_PORT \
           DOMAIN API_DOMAIN HT_ADMIN_EMAIL HT_DB_PASSWORD HT_JWT_SECRET HT_TOTP_KEY \
-          SOCKS_USER SOCKS_PASS SOCKS_PORT; do
+          SOCKS_USER SOCKS_PASS SOCKS_PORT GITHUB_TOKEN; do
     [[ -z "${!v:-}" ]] && error "缺少必填项: $v（请检查 .env）"
 done
 
@@ -89,7 +89,7 @@ build_webapp() {
     else
         info "克隆仓库..."
         rm -rf "$WEBAPP_LOCAL_DIR"
-        git clone https://github.com/happy-token/HappyAPIWeb.git "$WEBAPP_LOCAL_DIR"
+        git clone "https://x-token:${GITHUB_TOKEN}@github.com/happy-token/HappyAPIWeb.git" "$WEBAPP_LOCAL_DIR"
     fi
     info "安装依赖并构建..."
     (cd "$WEBAPP_LOCAL_DIR" && pnpm install --frozen-lockfile --silent && pnpm run build)
