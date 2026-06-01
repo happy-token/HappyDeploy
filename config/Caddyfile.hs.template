@@ -1,0 +1,9 @@
+# Hs 服务器 Caddy 配置
+# 部署时替换 __DOMAIN__ → happy-code.cn
+
+__DOMAIN__, www.__DOMAIN__ {
+  encode zstd gzip
+  reverse_proxy localhost:8083 {
+    header_up X-Real-IP {remote_host}
+  }
+}

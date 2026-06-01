@@ -1,8 +1,15 @@
-# Ali 服务器配置
+# HappyDeploy 服务器配置
 
-**服务器**：阿里云 ECS，Ubuntu 24.04，x86_64，2GB 内存  
-**IP**：47.252.72.77  
-**SSH 别名**：`ssh ali`  
+## 服务器概览
+
+| 服务器 | SSH 别名 | IP | 用途 |
+|--------|----------|-----|------|
+| **tx** | `ssh tx` | 101.42.109.163 | HappyToken API + HappyAPIWeb + Xray 代理 + DB |
+| **hs** | `ssh hs` | 101.96.195.224 | HappyCodeWeb 产品站 |
+| **ali**（旧） | `ssh ali` | 47.252.72.77 | 回退/备份，逐步下线 |
+
+所有服务器均为 Ubuntu 24.04 x86_64，root 用户。SSH 别名定义在 `~/.ssh/config`。
+
 **凭证文件**：`HappyDeploy/.env`（本地，不入 git）
 
 ---
@@ -11,36 +18,48 @@
 
 ```
 Internet
-  ├── :8443                  → Xray (VLESS+Reality)
-  ├── happy-token.cn         → Caddy → /var/www/happy-token (营销站)
-  ├── api.happy-token.cn     → Caddy → localhost:8081 (HappyToken)
-  └── proxy.happy-token.cn   → Caddy → /var/www/proxy/sub (订阅文件)
+  ├── 101.42.109.163 (tx)
+  │     ├── :80/443               → Caddy（自动 TLS）
+  │     │     ├── happy-token.cn  → localhost:8082 (HappyAPIWeb Docker/nginx)
+  │     │     ├── api.happy-token.cn → localhost:8081 (HappyToken Go)
+  │     │     └── proxy.happy-token.cn → /var/www/proxy/sub (订阅文件)
+  │     ├── :8443                 → Xray (VLESS+Reality)
+  │     ├── :8388                 → SOCKS5
+  │     ├── :5432                 → PostgreSQL 16
+  │     └── :6379                 → Redis
 
-localhost:8081  HappyToken 二进制（Go，systemd）
-localhost:5432  PostgreSQL 16
-localhost:6379  Redis
+  └── 101.96.195.224 (hs)
+        ├── :80/443               → Caddy（自动 TLS）
+        │     └── happy-code.cn   → localhost:8083 (HappyCodeWeb Docker/nginx)
+        └── HappyCodeWeb Docker container (nginx, port 8083)
 ```
 
 ---
 
 ## 部署
 
-所有部署操作通过 `HappyDeploy/deploy.sh` 完成，密钥读取自 `HappyDeploy/.env`。
+所有部署操作通过 `HappyDeploy/` 目录下的脚本完成，密钥读取自 `HappyDeploy/.env`。
+
+### 部署 Tx 服务器（HappyToken + HappyAPIWeb）
 
 ```bash
 cd /Users/forever/workspace/config/HappyDeploy
 
-# 全量安装（重置后恢复，或首次部署）
+# 全量安装（首次部署或重置）
 bash deploy.sh
 
 # 仅更新 HappyToken 二进制
 bash deploy.sh update
 
-# 仅更新营销站（本地 build 后 push 到 GitHub，再从服务器 pull）
-cd /Users/forever/workspace/HappyAPIWeb
-pnpm build && git add -A && git commit -m "build: 更新静态构建产物" && git push
-cd /Users/forever/workspace/config/HappyDeploy
+# 仅更新 HappyAPIWeb（Docker 重建）
 bash deploy.sh web
+```
+
+### 部署 Hs 服务器（HappyCodeWeb）
+
+```bash
+cd /Users/forever/workspace/config/HappyDeploy
+bash deploy-happycode.sh
 ```
 
 ---
@@ -50,13 +69,13 @@ bash deploy.sh web
 **源码仓库**：https://github.com/happy-token/HappyConsole（私有）  
 **本地路径**：`/Users/forever/workspace/HappyConsole`  
 **服务地址**：`https://api.happy-token.cn`  
-**管理员邮箱**：见 `HappyDeploy/.env` → `HT_ADMIN_EMAIL`
+**管理员邮箱**：见 `HappyDeploy/.env` → `HT_ADMIN_EMAIL`  
+**部署目标**：tx 服务器
 
 **服务器文件**：
 ```
-/root/workspace/happytoken/happytoken      # 二进制
+/root/workspace/happytoken/happytoken      # Go 二进制
 /root/workspace/happytoken/data/           # 运行时数据
-/root/workspace/happytoken/logs/           # 应用日志
 /etc/systemd/system/happytoken.service     # systemd 服务
 ```
 
@@ -64,26 +83,26 @@ bash deploy.sh web
 
 ## 数据库
 
+**部署目标**：tx 服务器  
 **PostgreSQL 16**：用户/库均为 `happytoken`，连接 `127.0.0.1:5432`  
 密码见 `HappyDeploy/.env` → `HT_DB_PASSWORD`
 
-**Redis**：无密码，`127.0.0.1:6379`
+**Redis**：无密码，`127.0.0.1:6379`（tx 服务器）
 
 ---
 
 ## Xray 代理
 
+**部署目标**：tx 服务器  
 **协议**：VLESS + XTLS-Vision + Reality，端口 `8443`  
 所有密钥见 `HappyDeploy/.env`
 
-**VLESS 链接**（从 .env 各字段拼接）：
+**VLESS 链接**（由 deploy.sh 自动生成）：
 ```
-vless://<UUID>@47.252.72.77:8443?encryption=none&flow=xtls-rprx-vision
+vless://<UUID>@101.42.109.163:8443?encryption=none&flow=xtls-rprx-vision
   &security=reality&sni=www.microsoft.com&fp=chrome
   &pbk=<PUBLIC_KEY>&sid=<SHORT_ID>&type=tcp&headerType=none#Ali-VLESS-Reality
 ```
-
-**FClash**：直接粘贴 VLESS 链接导入即可。
 
 ---
 
@@ -91,24 +110,83 @@ vless://<UUID>@47.252.72.77:8443?encryption=none&flow=xtls-rprx-vision
 
 订阅文件由 `deploy.sh` 自动生成，托管在 `proxy.happy-token.cn`。
 
-> **DNS 要求**：需在 DNS 面板添加 `proxy.happy-token.cn` → `47.252.72.77` 的 A 记录。
-
 | 格式 | URL |
 |------|-----|
 | 原始 VLESS 链接 | `https://proxy.happy-token.cn/raw.txt` |
 | Base64 订阅（通用） | `https://proxy.happy-token.cn/sub.txt` |
 | Clash YAML | `https://proxy.happy-token.cn/clash.yaml` |
 
-更新密钥后重新运行 `deploy.sh` 可自动刷新订阅文件。
+---
+
+## DNS 管理
+
+域名注册在 **GoDaddy**，通过 `dns.sh` 脚本管理 DNS 记录。
+
+GoDaddy API 凭证见 `HappyDeploy/.env` → `GODADDY_API_KEY` / `GODADDY_API_SECRET`。
+
+```bash
+cd /Users/forever/workspace/config/HappyDeploy
+
+# 查看当前 DNS 记录
+bash dns.sh list happy-token.cn
+bash dns.sh list happy-code.cn
+
+# 同步域名到指定服务器
+bash dns.sh sync-tx happy-token.cn    # → tx IP
+bash dns.sh sync-hs happy-code.cn     # → hs IP
+bash dns.sh sync-ali happy-token.cn   # → ali IP（回退）
+
+# 验证 DNS 解析
+bash dns.sh verify happy-token.cn
+bash dns.sh verify happy-code.cn
+
+# 手动设置单条记录
+bash dns.sh set happy-code.cn A @ 101.96.195.224 600
+bash dns.sh set happy-code.cn CNAME www @ 3600
+```
+
+---
+
+## HappyAPIWeb 营销站
+
+**源码仓库**：https://github.com/happy-token/HappyAPIWeb（私有）  
+**本地路径**：`/Users/forever/workspace/HappyAPIWeb`  
+**站点地址**：`https://happy-token.cn`  
+**部署目标**：tx 服务器  
+**部署方式**：Docker（多阶段构建：Node.js 构建 + nginx 服务）
+
+**服务器文件**：
+```
+/root/happyapiweb/                     # 项目源码
+/root/happyapiweb/Dockerfile           # 构建定义
+/root/happyapiweb/docker-compose.yml   # 部署配置
+```
+
+---
+
+## HappyCodeWeb 产品站
+
+**源码仓库**：https://github.com/happy-token/HappyCodeWeb  
+**本地路径**：`/Users/forever/workspace/HappyCodeWeb`  
+**站点地址**：`https://happy-code.cn`  
+**部署目标**：hs 服务器  
+**部署方式**：Docker（多阶段构建：Node.js 构建 + nginx 服务）
+
+**服务器文件**：
+```
+/root/happycodeweb/                    # 项目源码
+/root/happycodeweb/Dockerfile          # 构建定义
+/root/happycodeweb/docker-compose.yml  # 部署配置
+```
 
 ---
 
 ## 数据库初始化 SQL
 
-重置后首次启动 HappyToken 后执行：
+重置后首次启动 HappyToken 后执行（目标：tx 服务器）：
 
 ```bash
-ssh ali "sudo -u postgres psql -d happytoken"
+ssh tx "sudo -u postgres psql -d happytoken"
 ```
 
 ```sql
@@ -127,7 +205,7 @@ Logo 写入：
 
 ```bash
 LOGO_DATA="data:image/svg+xml;base64,$(base64 -i /Users/forever/workspace/TokenUsage/resources/icon.svg | tr -d '\n')"
-ssh ali "sudo -u postgres psql -d happytoken -c \"INSERT INTO settings (key,value) VALUES ('site_logo','\$LOGO_DATA') ON CONFLICT (key) DO UPDATE SET value=EXCLUDED.value;\""
+ssh tx "sudo -u postgres psql -d happytoken -c \"INSERT INTO settings (key,value) VALUES ('site_logo','\$LOGO_DATA') ON CONFLICT (key) DO UPDATE SET value=EXCLUDED.value;\""
 ```
 
 ---
@@ -135,20 +213,51 @@ ssh ali "sudo -u postgres psql -d happytoken -c \"INSERT INTO settings (key,valu
 ## 常用命令
 
 ```bash
+# ── tx 服务器 ────────────────────────────
 # 服务状态
-ssh ali "bash /root/HappyDeploy/scripts/status.sh"
+ssh tx "docker ps && systemctl status happytoken caddy --no-pager"
 
 # 重启服务
-ssh ali "systemctl restart happytoken"
-ssh ali "systemctl restart xray caddy"
+ssh tx "systemctl restart happytoken xray caddy"
+ssh tx "cd /root/happyapiweb && docker compose up -d"
 
 # 查看日志
-ssh ali "journalctl -u happytoken -f"
-ssh ali "journalctl -u xray -f"
+ssh tx "journalctl -u happytoken -f"
+ssh tx "docker logs -f happyapiweb"
 
-# 重新生成 Xray 密钥（密钥丢失时）
-ssh ali "bash /root/HappyDeploy/scripts/gen-keys.sh"
-# 将输出填入 HappyDeploy/.env，重新运行 deploy.sh
+# ── hs 服务器 ────────────────────────────
+# 服务状态
+ssh hs "docker ps && systemctl status caddy --no-pager"
+
+# 重启服务
+ssh hs "cd /root/happycodeweb && docker compose up -d"
+ssh hs "systemctl restart caddy"
+
+# 查看日志
+ssh hs "docker logs -f happycodeweb"
+
+# ── ali 服务器（旧，回退用） ──────────────
+ssh ali "bash /root/HappyDeploy/scripts/status.sh"
+ssh ali "systemctl restart happytoken xray caddy"
+```
+
+---
+
+## 回退方案
+
+如需紧急回退到 ali 服务器：
+
+```bash
+# 1. DNS 切回 ali
+bash dns.sh sync-ali happy-token.cn
+bash dns.sh sync-ali happy-code.cn
+
+# 2. 在 ali 上重启服务
+ssh ali "systemctl restart happytoken caddy"
+
+# 3. 验证
+bash dns.sh verify happy-token.cn
+bash dns.sh verify happy-code.cn
 ```
 
 ---
@@ -157,6 +266,7 @@ ssh ali "bash /root/HappyDeploy/scripts/gen-keys.sh"
 
 | 仓库 | 说明 |
 |------|------|
-| [HappyConsole](https://github.com/happy-token/HappyConsole) | HappyToken 后端（sub2api fork） |
-| [HappyAPIWeb](https://github.com/happy-token/HappyAPIWeb) | 营销站（Next.js 静态导出，含 out/） |
-| [xray-server](https://github.com/happy-token/xray-server) | 部署模板备份（HappyDeploy/ 镜像） |
+| [HappyConsole](https://github.com/happy-token/HappyConsole) | HappyToken 后端 |
+| [HappyAPIWeb](https://github.com/happy-token/HappyAPIWeb) | HappyToken 营销站（Next.js + Docker） |
+| [HappyCodeWeb](https://github.com/happy-token/HappyCodeWeb) | HappyCode 产品站（Next.js + Docker） |
+| [xray-server](https://github.com/happy-token/xray-server) | 部署模板备份 |
