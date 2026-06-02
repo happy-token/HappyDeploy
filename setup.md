@@ -2,15 +2,33 @@
 
 ## 服务器概览
 
-| 服务器 | SSH 别名 | IP | 用途 |
-|--------|----------|-----|------|
-| **tx** | `ssh tx` | 101.42.109.163 | HappyToken API + HappyAPIWeb + Xray 代理 + DB |
-| **hs** | `ssh hs` | 101.96.195.224 | HappyCodeWeb 产品站 |
-| **ali**（旧） | `ssh ali` | 47.252.72.77 | 回退/备份，逐步下线 |
+| 服务器 | SSH 别名 | IP | 云厂商 | 用途 | ICP 备案拦截 |
+|--------|----------|-----|--------|------|-------------|
+| **tx** | `ssh tx` | 101.42.109.163 | 腾讯云 | HappyToken API + HappyAPIWeb + Xray 代理 + DB | **拦截！** 未备案域名 HTTP/HTTPS 被 DNSPod 阻断 |
+| **hs** | `ssh hs` | 101.96.195.224 | 火山引擎 | HappyCodeWeb 产品站 | 不拦截 |
+| **ali**（旧） | `ssh ali` | 47.252.72.77 | 阿里云（美国） | 回退/备份 | 不拦截（海外节点） |
 
 所有服务器均为 Ubuntu 24.04 x86_64，root 用户。SSH 别名定义在 `~/.ssh/config`。
 
 **凭证文件**：`HappyDeploy/.env`（本地，不入 git）
+
+### ⚠️ ICP 备案与云厂商拦截
+
+**腾讯云会通过 DNSPod 拦截未备案域名的 HTTP 请求**。这会导致：
+
+1. **Let's Encrypt HTTP-01 / TLS-ALPN-01 验证失败** — 验证请求被 `dnspod.qcloud.com` 的域名封禁页面拦截
+2. **Caddy 无法自动获取 TLS 证书** — 即便是最新版也不行
+
+**解决方案**：使用 DNS-01 验证（`acme.sh` + GoDaddy API）签发通配符证书，绕过 HTTP 验证。证书配置为静态文件加载到 Caddy。
+
+```
+# tx 的 Caddy 使用静态通配符证书（acme.sh 签发，DNS-01 验证）
+tls /etc/ssl/happy-token/fullchain.pem /etc/ssl/happy-token/privkey.pem
+```
+
+证书续期通过本地 crontab 自动执行 `acme.sh --cron`。
+
+> **注意**：备案完成后，可以换回 Caddy 自动 TLS 管理，删掉 `tls` 指令即可。
 
 ---
 
