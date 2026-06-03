@@ -33,6 +33,13 @@ WEBAPP_LOCAL_DIR=/tmp/HappyAPIWeb
 source "$ENV_FILE"
 [[ -z "${GITHUB_TOKEN:-}" ]] && error "缺少 GITHUB_TOKEN"
 
+# ── console 模式需要后端配置 ─────────────────────────────
+if [[ "$MODE" == "console" || "$MODE" == "full" ]]; then
+    for v in HT_ADMIN_EMAIL HT_ADMIN_PASSWORD HT_DB_PASSWORD HT_JWT_SECRET HT_TOTP_KEY; do
+        [[ -z "${!v:-}" ]] && error "缺少 ${v}（console 模式需要，请检查 .env）"
+    done
+fi
+
 # ══════════════════════════════════════════════════════════════
 # 构建 HappyConsole（Go 后端）
 # ══════════════════════════════════════════════════════════════
@@ -85,8 +92,21 @@ build_webapp() {
 upload_console() {
     step "上传 HappyConsole"
     ssh "$REMOTE" "mkdir -p ${HK_SOURCE_DIR}/HappyConsole"
-    rsync -az --progress "$HT_BINARY" "${REMOTE}:${HK_SOURCE_DIR}/HappyConsole/happytoken-linux"
+
+    # 上传二进制
+    rsync -az "$HT_BINARY" "${REMOTE}:${HK_SOURCE_DIR}/HappyConsole/happytoken-linux"
     ssh "$REMOTE" "chmod +x ${HK_SOURCE_DIR}/HappyConsole/happytoken-linux"
+
+    # 上传后端环境变量（供 sub2api docker compose 使用）
+    ssh "$REMOTE" "mkdir -p ${HK_SOURCE_DIR}/HappyConsole"
+    cat << EOF | ssh "$REMOTE" "cat > ${HK_SOURCE_DIR}/HappyConsole/.env"
+# HappyConsole 后端环境变量（由 deploy-token.sh 自动生成）
+ADMIN_EMAIL=${HT_ADMIN_EMAIL:-admin@happy-token.cn}
+ADMIN_PASSWORD=${HT_ADMIN_PASSWORD:-}
+POSTGRES_PASSWORD=${HT_DB_PASSWORD:-}
+JWT_SECRET=${HT_JWT_SECRET:-}
+TOTP_ENCRYPTION_KEY=${HT_TOTP_KEY:-}
+EOF
     info "HappyConsole 上传完成 → ${REMOTE}:${HK_SOURCE_DIR}/HappyConsole"
 }
 
