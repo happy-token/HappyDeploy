@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
-# deploy-happycode.sh — 部署 HappyCodeWeb 到 hk 服务器
+# deploy-code.sh — 部署 HappyCodeWeb 到 hk 服务器
 #
 # 用法:
-#   bash deploy-happycode.sh
+#   bash deploy-code.sh
 
 set -euo pipefail
 

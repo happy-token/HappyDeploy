@@ -2,9 +2,9 @@
 # HappyDeploy — 部署 HappyConsole + HappyAPIWeb 到 hk 服务器
 #
 # 用法:
-#   bash deploy.sh           全量部署（后端 + 前端）
-#   bash deploy.sh console    仅部署 HappyConsole（Go 后端）
-#   bash deploy.sh web        仅部署 HappyAPIWeb（营销站）
+#   bash deploy-token.sh           全量部署（后端 + 前端）
+#   bash deploy-token.sh console    仅部署 HappyConsole（Go 后端）
+#   bash deploy-token.sh web        仅部署 HappyAPIWeb（营销站）
 
 set -euo pipefail
 

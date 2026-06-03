@@ -40,12 +40,12 @@ TLS 证书通过 **GoDaddy DNS-01 验证**自动获取，无需 ICP 备案。
 cd /Users/forever/workspace/config/HappyDeploy
 
 # 部署 HappyConsole + HappyAPIWeb
-bash deploy.sh              # 全量
-bash deploy.sh console      # 仅后端
-bash deploy.sh web          # 仅前端
+bash deploy-token.sh            # 全量
+bash deploy-token.sh console      # 仅后端
+bash deploy-token.sh web          # 仅前端
 
 # 部署 HappyCodeWeb
-bash deploy-happycode.sh
+bash deploy-code.sh
 ```
 
 **构建流程**：
