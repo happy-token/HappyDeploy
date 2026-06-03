@@ -11,7 +11,7 @@
 # 示例:
 #   bash dns.sh list happy-code.cn
 #   bash dns.sh get happy-code.cn A @
-#   bash dns.sh set happy-code.cn A @ 47.252.72.77 600
+#   bash dns.sh set happy-code.cn A @ 64.90.6.33 600
 #   bash dns.sh set happy-code.cn CNAME www @ 3600
 #   bash dns.sh delete happy-code.cn TXT _acme-challenge
 
@@ -33,9 +33,7 @@ API_SECRET="${GODADDY_API_SECRET:-}"
 [[ -z "$API_KEY" ]] && error "缺少 GODADDY_API_KEY（请添加到 .env）"
 [[ -z "$API_SECRET" ]] && error "缺少 GODADDY_API_SECRET（请添加到 .env）"
 
-TX_IP="${TX_IP:-101.42.109.163}"
-HS_IP="${HS_IP:-101.96.195.224}"
-ALI_IP="${ALI_IP:-47.252.72.77}"
+HK_IP="${HK_IP:-64.90.6.33}"
 
 BASE_URL="https://api.godaddy.com/v1"
 AUTH="sso-key ${API_KEY}:${API_SECRET}"
@@ -140,22 +138,10 @@ cmd_sync() {
   info "${domain} DNS 已指向 ${ip}"
 }
 
-# ── sync-tx ────────────────────────────────────────────────────
-cmd_sync_tx() {
-  local domain="${1:?用法: bash dns.sh sync-tx <domain>}"
-  cmd_sync "$domain" "$TX_IP"
-}
-
-# ── sync-hs ───────────────────────────────────────────────────
-cmd_sync_hs() {
-  local domain="${1:?用法: bash dns.sh sync-hs <domain>}"
-  cmd_sync "$domain" "$HS_IP"
-}
-
-# ── sync-ali ──────────────────────────────────────────────────
-cmd_sync_ali() {
-  local domain="${1:?用法: bash dns.sh sync-ali <domain>}"
-  cmd_sync "$domain" "$ALI_IP"
+# ── sync-hk ───────────────────────────────────────────────────
+cmd_sync_hk() {
+  local domain="${1:?用法: bash dns.sh sync-hk <domain>}"
+  cmd_sync "$domain" "$HK_IP"
 }
 
 # ── verify ────────────────────────────────────────────────────
@@ -201,12 +187,9 @@ case "$CMD" in
   delete)   cmd_delete "$@" ;;
   batch)    cmd_batch "$@" ;;
   sync)     cmd_sync "$@" ;;
-  sync-tx)  cmd_sync_tx "$@" ;;
-  sync-hs)  cmd_sync_hs "$@" ;;
-  sync-ali) cmd_sync_ali "$@" ;;
   verify)   cmd_verify "$@" ;;
   *)
-    echo "用法: bash dns.sh {list|get|set|delete|batch|sync|sync-tx|sync-hs|sync-ali|verify} ..."
+    echo "用法: bash dns.sh {list|get|set|delete|batch|sync|sync-hk|verify} ..."
     echo ""
     echo "  list     <domain>                          列出所有 DNS 记录"
     echo "  get      <domain> <type> [name]             获取记录"
@@ -214,17 +197,15 @@ case "$CMD" in
     echo "  delete   <domain> <type> <name>             删除记录"
     echo "  batch    <domain> <json-array>              批量更新"
     echo "  sync     <domain> <ip>                      同步域名 A+CNAME 到指定 IP"
-    echo "  sync-tx  <domain>                           同步域名到 tx 服务器 IP"
-    echo "  sync-hs  <domain>                           同步域名到 hs 服务器 IP"
-    echo "  sync-ali <domain>                           同步域名到 ali 服务器 IP"
+  sync-hk  <domain>                           同步域名到 hk 服务器 IP
     echo "  verify   <domain> [expected-ip]             验证 DNS 解析是否生效"
     echo ""
     echo "示例:"
     echo "  bash dns.sh list happy-code.cn"
     echo "  bash dns.sh get happy-code.cn A @"
-    echo "  bash dns.sh set happy-code.cn A @ 47.252.72.77 600"
-    echo "  bash dns.sh sync-tx happy-token.cn"
-    echo "  bash dns.sh sync-hs happy-code.cn"
+    echo "  bash dns.sh set happy-code.cn A @ 64.90.6.33 600"
+    echo "  bash dns.sh sync-hk happy-token.cn"
+    echo "  bash dns.sh sync-hk happy-code.cn"
     echo "  bash dns.sh verify happy-code.cn"
     exit 1
     ;;
