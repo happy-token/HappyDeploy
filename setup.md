@@ -4,9 +4,9 @@
 
 | 服务器 | SSH 别名 | IP | 云厂商 | 用途 |
 |--------|----------|-----|--------|------|
-| **hk** | `ssh hk` | 64.90.6.33 | 海外 | 全部服务（HappyConsole + HappyAPIWeb + HappyCodeWeb + Caddy + 代理） |
+| **hk** | `ssh hk` | 64.90.6.33:37264 | 海外 | 全部服务（HappyConsole + HappyAPIWeb + HappyCodeWeb + Caddy + 代理） |
 
-Ubuntu 24.04 x86_64，root 用户。SSH 别名定义在 `~/.ssh/config`。端口 37264。
+Debian 12 x86_64，root 用户。SSH 别名定义在 `~/.ssh/config`。
 
 **凭证文件**：`HappyDeploy/.env`（本地，不入 git）
 
