@@ -87,14 +87,20 @@ build_webapp() {
 }
 
 # ══════════════════════════════════════════════════════════════
-# 上传到 hk
+# 上传（scp 单文件 / tar 管道传目录，不依赖 rsync）
 # ══════════════════════════════════════════════════════════════
+upload_file() {
+    scp "$1" "${REMOTE}:$2"
+}
+upload_dir() {
+    local src="$1" dst="$2"
+    ssh "$REMOTE" "mkdir -p ${dst}"
+    (cd "$src" && tar czf - .) | ssh "$REMOTE" "tar xzf - -C ${dst}"
+}
+
 upload_console() {
     step "上传 HappyConsole"
-    ssh "$REMOTE" "mkdir -p ${HK_SOURCE_DIR}/HappyConsole"
-
-    # 上传二进制
-    rsync -az "$HT_BINARY" "${REMOTE}:${HK_SOURCE_DIR}/HappyConsole/happytoken-linux"
+    upload_file "$HT_BINARY" "${HK_SOURCE_DIR}/HappyConsole/happytoken-linux"
     ssh "$REMOTE" "chmod +x ${HK_SOURCE_DIR}/HappyConsole/happytoken-linux"
 
     # 上传后端环境变量（供 sub2api docker compose 使用）
@@ -112,11 +118,9 @@ EOF
 
 upload_webapp() {
     step "上传 HappyAPIWeb"
-    ssh "$REMOTE" "mkdir -p ${HK_SOURCE_DIR}/HappyAPIWeb"
-    rsync -az --delete \
-        --exclude='node_modules' \
-        --exclude='.git' \
-        "${WEBAPP_LOCAL_DIR}/" "${REMOTE}:${HK_SOURCE_DIR}/HappyAPIWeb/"
+    ssh "$REMOTE" "rm -rf ${HK_SOURCE_DIR}/HappyAPIWeb && mkdir -p ${HK_SOURCE_DIR}/HappyAPIWeb"
+    (cd "$WEBAPP_LOCAL_DIR" && tar czf - --exclude='node_modules' --exclude='.git' .) \
+        | ssh "$REMOTE" "tar xzf - -C ${HK_SOURCE_DIR}/HappyAPIWeb"
     info "HappyAPIWeb 上传完成 → ${REMOTE}:${HK_SOURCE_DIR}/HappyAPIWeb"
 }
 

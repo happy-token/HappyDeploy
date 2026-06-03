@@ -41,13 +41,11 @@ info "安装依赖并构建 Next.js 静态导出..."
 (cd "$HC_LOCAL_DIR" && pnpm install --frozen-lockfile --silent && pnpm run build)
 info "构建完成: $HC_LOCAL_DIR/out ($(du -sh "$HC_LOCAL_DIR/out" 2>/dev/null | cut -f1 || echo 'ok'))"
 
-# ── 上传 ───────────────────────────────────────────────────
+# ── 上传（tar 管道，不依赖 rsync） ──────────────────────────
 step "上传到 hk 服务器"
-ssh "$REMOTE" "mkdir -p ${HK_SOURCE_DIR}/HappyCodeWeb"
-rsync -az --delete \
-    --exclude='node_modules' \
-    --exclude='.git' \
-    "${HC_LOCAL_DIR}/" "${REMOTE}:${HK_SOURCE_DIR}/HappyCodeWeb/"
+ssh "$REMOTE" "rm -rf ${HK_SOURCE_DIR}/HappyCodeWeb && mkdir -p ${HK_SOURCE_DIR}/HappyCodeWeb"
+(cd "$HC_LOCAL_DIR" && tar czf - --exclude='node_modules' --exclude='.git' .) \
+    | ssh "$REMOTE" "tar xzf - -C ${HK_SOURCE_DIR}/HappyCodeWeb"
 info "HappyCodeWeb 上传完成 → ${REMOTE}:${HK_SOURCE_DIR}/HappyCodeWeb"
 
 echo ""
