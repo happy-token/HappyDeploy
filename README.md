@@ -10,19 +10,39 @@ HappyToken 系列服务的一键部署脚本。本地构建源码 → rsync 上�
 
 SSH 别名定义在 `~/.ssh/config`，root 用户。
 
-## 服务架构
+## 域名 & 服务
 
 ```
-Internet
-  └── 64.90.6.33 (hk)
-        ├── :80/443               → Caddy（caddy-docker-proxy + GoDaddy DNS-01 自动 TLS）
-        │     ├── happy-token.cn        → happy-api (HappyAPIWeb)
-        │     ├── api.happy-token.cn    → happy-api
-        │     └── happy-code.cn        → happy-code (HappyCodeWeb)
-        └── mihomo                → 代理（Clash Meta, 按需启动）
+                    happy-token.cn ──────┐
+                www.happy-token.cn ──────┤
+                                          ├── happy-api (HappyAPIWeb 营销站)
+                    happy-code.cn ──────┐ │
+                www.happy-code.cn ──────┤ │
+                                         ├─┴── happy-code (HappyCodeWeb 产品站)
+             api.happy-token.cn ─────────┤
+           proxy.happy-token.cn ─────────┴── sub2api (HappyConsole 后端 API)
 ```
 
-所有服务在 `/data/HappyServices/docker-compose.yml` 编排，Caddy 通过容器 label 自动发现路由和 TLS，无需手动配置。
+| 域名 | 容器 | 服务 | 说明 |
+|------|------|------|------|
+| happy-token.cn | happy-api | HappyAPIWeb | HappyToken 营销站 |
+| www.happy-token.cn | happy-api | HappyAPIWeb | 同上 |
+| api.happy-token.cn | sub2api | HappyConsole | 后端 API（/v1/models 等） |
+| proxy.happy-token.cn | sub2api | HappyConsole | 代理订阅 |
+| happy-code.cn | happy-code | HappyCodeWeb | HappyCode 产品站 |
+| www.happy-code.cn | happy-code | HappyCodeWeb | 同上 |
+
+Caddy 通过容器 label 自动路由，TLS 证书通过 GoDaddy DNS-01 自动获取。
+
+## 部署
+
+| 服务 | 脚本 | 源码路径 |
+|------|------|----------|
+| HappyConsole | `bash deploy-token.sh console` | `~/workspace/HappyConsole` |
+| HappyAPIWeb | `bash deploy-token.sh web` | `~/workspace/HappyAPIWeb` |
+| HappyCodeWeb | `bash deploy-code.sh` | `~/workspace/HappyCodeWeb` |
+
+**构建流程**：GitHub 拉取到本地 `/tmp/` → Go 交叉编译 / Next.js 静态导出 → rsync 到 `hk:/data/source/<项目名>/` → hk 上 docker compose 构建镜像并重启。
 
 ## 快速开始
 
@@ -30,22 +50,11 @@ Internet
 cd /Users/forever/workspace/config/HappyDeploy
 cp .env.example .env   # 编辑填入 GITHUB_TOKEN、GODADDY_API_KEY 等
 
-# 部署
 bash deploy-token.sh            # HappyConsole + HappyAPIWeb
 bash deploy-token.sh console    # 仅 HappyConsole
 bash deploy-token.sh web        # 仅 HappyAPIWeb
 bash deploy-code.sh             # HappyCodeWeb
 ```
-
-## 服务
-
-| 服务 | 脚本 | 源码路径 | 域名 |
-|------|------|----------|------|
-| HappyConsole | `deploy-token.sh console` | `~/workspace/HappyConsole` | api.happy-token.cn |
-| HappyAPIWeb | `deploy-token.sh web` | `~/workspace/HappyAPIWeb` | happy-token.cn |
-| HappyCodeWeb | `deploy-code.sh` | `~/workspace/HappyCodeWeb` | happy-code.cn |
-
-**构建流程**：GitHub 拉取到本地 `/tmp/` → Go 交叉编译 / Next.js 静态导出 → rsync 到 `hk:/data/source/<项目名>/` → hk 上 docker compose 构建镜像并重启。
 
 ## DNS 管理
 
