@@ -126,10 +126,9 @@ cmd_sync() {
   # A 记录: @ → IP (子域名跟随主域)
   cmd_set "$domain" A @ "$ip" 600
 
-  # API / proxy 子域名 (仅 happy-token.cn — 用 A 记录，Godaddy 不允许 CNAME 与 A 共存)
+  # API 子域名 (仅 happy-token.cn — 用 A 记录，Godaddy 不允许 CNAME 与 A 共存)
   if [[ "$domain" == "happy-token.cn" ]]; then
     cmd_set "$domain" A api "$ip" 3600
-    cmd_set "$domain" A proxy "$ip" 600
   fi
 
   # CNAME: www → @
